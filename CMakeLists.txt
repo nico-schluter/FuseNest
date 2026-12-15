@@ -222,6 +222,8 @@ target_precompile_headers(${ADDIN_NAME} PRIVATE
 # The "id" is the app's store identity, and FuseNest already has one -- see
 # FUSENEST_APP_ID by the bundle target. It is the same GUID as the
 # PackageContents UpgradeCode: unbraced here, braced there.
+set(FUSENEST_APP_ID "42821570-7F9C-4B2F-A4E2-4652C90D2924" CACHE STRING
+    "The app's store identity, from FuseNest 1.0.0's shipped bundle. Changing it publishes a new app instead of updating the existing listing.")
 if(FUSENEST_APP_ID)
     set(FUSENEST_MANIFEST_ID_LINE "    \"id\": \"${FUSENEST_APP_ID}\",\n")
 else()
@@ -282,6 +284,21 @@ add_custom_target(package-zip
     DEPENDS ${ADDIN_NAME}
     COMMENT "Packaging dist/${ADDIN_NAME} -> dist/${ADDIN_NAME}-${PROJECT_VERSION}.zip"
     VERBATIM)
+
+# GitHub Releases currently uses the Windows build. The Autodesk bundle
+# remains the distribution path for the macOS binary.
+if(WIN32)
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        add_custom_target(package-windows-release
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/packaging/windows_release.py"
+                    pack "${PROJECT_VERSION}" "${FUSENEST_BUILD_REV}" "${DIST_DIR}"
+                    "${CMAKE_SOURCE_DIR}/LICENSE" "${CMAKE_SOURCE_DIR}/dist"
+            DEPENDS ${ADDIN_NAME}
+            COMMENT "Preparing the Windows GitHub Release ZIP"
+            VERBATIM)
+    endif()
+endif()
 
 # ---------------------------------------------------------------------------
 # The Rust nesting kernel (sparrow), linked in as a static archive.
@@ -504,9 +521,6 @@ add_custom_target(run-tests
 # ProductCode is not a GUID at all -- the shipped file carries a literal "*"
 # and Autodesk substitutes a per-release code. There is nothing to set.
 # ---------------------------------------------------------------------------
-set(FUSENEST_APP_ID "42821570-7F9C-4B2F-A4E2-4652C90D2924" CACHE STRING
-    "The app's store identity, from FuseNest 1.0.0's shipped bundle. Changing it publishes a new app instead of updating the existing listing.")
-
 # Publisher-facing strings, kept separate from the add-in's own author field:
 # renaming a published listing is a decision about the listing, not about the
 # build. These are what 1.0.0 shipped, so the defaults are "leave it alone".
